@@ -1,55 +1,37 @@
-name: Render Video (4x Parallel)
+name: Render Video (Auto-Find)
 
 on:
   workflow_dispatch:
 
 jobs:
-  # Job 1: Runs 4 machines at the exact same time
-  render-parts:
+  render:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        chunk: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Blender
+      - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender ffmpeg
 
-      - name: Render Chunk ${{ matrix.chunk }} of 4
+      - name: Find files and Render
         run: |
-          # Passes chunk number (1-4) to your script or Blender frame range
-          blender --background --python cartoon-shorts/scripts/make.py -- --chunk ${{ matrix.chunk }} --total-chunks 4
+          # Unzip automatically if you uploaded a .zip file
+          find . -maxdepth 2 -name "*.zip" -exec unzip -o {} \;
 
-      - name: Upload Part ${{ matrix.chunk }}
+          # Print RENDER.txt to the log so we can see exact instructions
+          find . -name "RENDER.txt" -exec head -n 50 {} +
+
+          # Locate make.py automatically and run it from its parent directory
+          MAKE_PATH=$(find . -name "make.py" | head -n 1)
+          echo "Found make.py at: $MAKE_PATH"
+          
+          # Run make.py help first to see available arguments, then run render
+          blender --background --python "$MAKE_PATH" -- --help || true
+          blender --background --python "$MAKE_PATH"
+
+      - name: Save Video
         uses: actions/upload-artifact@v4
         with:
-          name: part-${{ matrix.chunk }}
+          name: finished-video
           path: "**/*.mp4"
-
-  # Job 2: Waits for all 4 parts to finish, then joins them into 1 video
-  merge-video:
-    needs: render-parts
-    runs-on: ubuntu-latest
-    steps:
-      - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-
-      - name: Download all 4 parts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: part-*
-          merge-multiple: true
-
-      - name: Stitch parts together
-        run: |
-          ls -v *.mp4 | sed "s/^/file '/;s/$/'/" > list.txt
-          ffmpeg -f concat -safe 0 -i list.txt -c copy final_video.mp4
-
-      - name: Save Final Video
-        uses: actions/upload-artifact@v4
-        with:
-          name: final-4x-video
-          path: final_video.mp4
