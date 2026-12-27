@@ -1,0 +1,55 @@
+name: Render Video (4x Parallel)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  # Job 1: Runs 4 machines at the exact same time
+  render-parts:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chunk: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Render Chunk ${{ matrix.chunk }} of 4
+        run: |
+          # Passes chunk number (1-4) to your script or Blender frame range
+          blender --background --python cartoon-shorts/scripts/make.py -- --chunk ${{ matrix.chunk }} --total-chunks 4
+
+      - name: Upload Part ${{ matrix.chunk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.chunk }}
+          path: "**/*.mp4"
+
+  # Job 2: Waits for all 4 parts to finish, then joins them into 1 video
+  merge-video:
+    needs: render-parts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download all 4 parts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+
+      - name: Stitch parts together
+        run: |
+          ls -v *.mp4 | sed "s/^/file '/;s/$/'/" > list.txt
+          ffmpeg -f concat -safe 0 -i list.txt -c copy final_video.mp4
+
+      - name: Save Final Video
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-4x-video
+          path: final_video.mp4
