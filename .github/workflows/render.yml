@@ -1,37 +1,45 @@
-name: Render Video (Auto-Find)
+name: Render Nanay Cartoon
 
 on:
   workflow_dispatch:
+    inputs:
+      quality:
+        description: 'Choose draft (fast/small) or final (full 1080x1920)'
+        required: true
+        default: 'draft'
+        type: choice
+        options:
+          - draft
+          - final
 
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg
+          sudo apt-get install -y blender ffmpeg python3-pip
 
-      - name: Find files and Render
+      - name: Unzip and Setup
         run: |
-          # Unzip automatically if you uploaded a .zip file
           find . -maxdepth 2 -name "*.zip" -exec unzip -o {} \;
+          cd nanay-10s
+          python3 cartoon-shorts/scripts/make.py setup
 
-          # Print RENDER.txt to the log so we can see exact instructions
-          find . -name "RENDER.txt" -exec head -n 50 {} +
+      - name: Render Cartoon
+        continue-on-error: true
+        run: |
+          cd nanay-10s
+          python3 cartoon-shorts/scripts/make.py ${{ inputs.quality }} project
 
-          # Locate make.py automatically and run it from its parent directory
-          MAKE_PATH=$(find . -name "make.py" | head -n 1)
-          echo "Found make.py at: $MAKE_PATH"
-          
-          # Run make.py help first to see available arguments, then run render
-          blender --background --python "$MAKE_PATH" -- --help || true
-          blender --background --python "$MAKE_PATH"
-
-      - name: Save Video
+      - name: Save Video & Progress
         uses: actions/upload-artifact@v4
         with:
-          name: finished-video
-          path: "**/*.mp4"
+          name: nanay-${{ inputs.quality }}-output
+          path: |
+            nanay-10s/project/*.mp4
+            nanay-10s/project/*.jpg
