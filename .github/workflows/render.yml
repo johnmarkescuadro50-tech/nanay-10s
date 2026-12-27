@@ -19,22 +19,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Blender and FFmpeg
+      - name: Install Blender, Virtual Display & FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg python3-pip
+          sudo apt-get install -y blender ffmpeg python3-pip xvfb libgl1-mesa-dri libxi6 libxrender1
 
       - name: Unzip and Setup
         run: |
           find . -maxdepth 2 -name "*.zip" -exec unzip -o {} \;
           cd nanay-10s
-          python3 cartoon-shorts/scripts/make.py setup
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 cartoon-shorts/scripts/make.py setup
 
       - name: Render Cartoon
         continue-on-error: true
         run: |
           cd nanay-10s
-          python3 cartoon-shorts/scripts/make.py ${{ inputs.quality }} project
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 cartoon-shorts/scripts/make.py ${{ inputs.quality }} project
 
       - name: Save Video & Progress
         uses: actions/upload-artifact@v4
