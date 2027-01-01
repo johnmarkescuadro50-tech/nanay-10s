@@ -16,6 +16,15 @@ jobs:
         part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+      - name: Find the project files
+        run: |
+          if [ ! -f engine/render.mjs ]; then
+            mkdir -p /tmp/p
+            for z in ./*.zip; do [ -f "$z" ] && unzip -oq "$z" -d /tmp/p; done
+            f=$(find . /tmp/p -name render.mjs -path '*engine/*' -not -path '*/node_modules/*' | head -1)
+            if [ -z "$f" ]; then echo "::error::Upload old-bo-render.zip to the top of the repository"; ls -la; exit 1; fi
+            cp -r "$(dirname "$(dirname "$f")")"/. .
+          fi
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
@@ -32,6 +41,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Find the project files
+        run: |
+          if [ ! -f engine/render.mjs ]; then
+            mkdir -p /tmp/p
+            for z in ./*.zip; do [ -f "$z" ] && unzip -oq "$z" -d /tmp/p; done
+            f=$(find . /tmp/p -name render.mjs -path '*engine/*' -not -path '*/node_modules/*' | head -1)
+            if [ -z "$f" ]; then echo "::error::Upload old-bo-render.zip to the top of the repository"; ls -la; exit 1; fi
+            cp -r "$(dirname "$(dirname "$f")")"/. .
+          fi
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
