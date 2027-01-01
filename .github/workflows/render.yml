@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
       - name: Find the project files
@@ -29,14 +29,20 @@ jobs:
         run: |
           sed -i 's/"--use-angle=vulkan"/"--use-angle=swiftshader","--enable-unsafe-swiftshader"/' engine/tools.mjs
           grep -q enable-unsafe-swiftshader engine/tools.mjs
-      - name: Split into 12 parts
-        run: sed -i 's#/ 4 ))#/ 12 ))#g' render.sh
+      - name: Split into 20 parts, no frame time limit, log each frame
+        run: |
+          sed -i -E 's#/ (4|12) \)\)#/ 20 ))#g' render.sh
+          sed -i 's/protocolTimeout:600000/protocolTimeout:0/' engine/render.mjs
+          sed -i 's#await p.evaluate((t,u)=>window.shot(t,u),i/FPS,u);done++#const k=Date.now();await p.evaluate((t,u)=>window.shot(t,u),i/FPS,u);done++;console.log(`frame ${done}/${z-a} took ${((Date.now()-k)/1000).toFixed(0)}s`)#' engine/render.mjs
+          grep -q 'protocolTimeout:0' engine/render.mjs
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
       - run: node setup.mjs
         working-directory: engine
-      - run: bash render.sh part ${{ matrix.part }} ${{ inputs.preview && 'preview' || '' }}
+      - env:
+          Q: "0.45"
+        run: bash render.sh part ${{ matrix.part }} ${{ inputs.preview && 'preview' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: part${{ matrix.part }}
@@ -64,9 +70,9 @@ jobs:
           pattern: part*
           path: engine/out
           merge-multiple: true
-      - name: Join all 12 parts
+      - name: Join all 20 parts
         run: |
-          sed -i 's#0 1 2 3 > out/list.txt#$(seq 0 11) > out/list.txt#' render.sh
+          sed -i -E 's#(0 1 2 3|\$\(seq 0 11\)) > out/list.txt#$(seq 0 19) > out/list.txt#' render.sh
           mkdir -p music /tmp/p
           find . /tmp/p -iname '*.mp3' -not -path './music/*' -not -path '*/node_modules/*' -exec cp -f {} music/aura-eyes.mp3 \;
           bash render.sh join
