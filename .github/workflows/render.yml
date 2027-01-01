@@ -5,7 +5,7 @@ on:
       preview:
         description: "Test run (2 frames per part)"
         type: boolean
-        default: true
+        default: false
 jobs:
   render:
     runs-on: ubuntu-24.04
@@ -67,6 +67,8 @@ jobs:
       - name: Join all 12 parts
         run: |
           sed -i 's#0 1 2 3 > out/list.txt#$(seq 0 11) > out/list.txt#' render.sh
+          mkdir -p music /tmp/p
+          find . /tmp/p -iname '*.mp3' -not -path './music/*' -not -path '*/node_modules/*' -exec cp -f {} music/aura-eyes.mp3 \;
           bash render.sh join
       - uses: actions/upload-artifact@v4
         with:
