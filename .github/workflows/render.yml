@@ -1,78 +1,48 @@
-name: Render Episode 5
-
+name: Render Old Bo
 on:
   workflow_dispatch:
-
-env:
-  BLENDER: ${{ github.workspace }}/work/ci/blender
-  PIECES: 40
-
+    inputs:
+      preview:
+        description: "Test run (2 frames per part)"
+        type: boolean
+        default: true
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 20       # how many machines render at the same time
       matrix:
-        piece: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-                20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack the project
-        run: |
-          unzip -q ep5.zip -d work
-          chmod +x work/ci/blender
-          sed -i 's/samples = 48/samples = 8/' work/cartoon-shorts/scripts/scene.py
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Install
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libxkbcommon0
-          pip install bpy==5.3.1 numpy pillow imageio-ffmpeg
-      - name: Render piece ${{ matrix.piece }}
-        working-directory: work
-        run: python ci/shard.py ${{ matrix.piece }} $PIECES
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: node setup.mjs
+        working-directory: engine
+      - run: bash render.sh part ${{ matrix.part }} ${{ inputs.preview && 'preview' || '' }}
       - uses: actions/upload-artifact@v4
         with:
-          name: frames-${{ matrix.piece }}
-          path: work/project/build/final
-          compression-level: 0
-          retention-days: 3
-
+          name: part${{ matrix.part }}
+          path: engine/out/part${{ matrix.part }}.mp4
+          if-no-files-found: error
   join:
     needs: render
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack the project
-        run: |
-          unzip -q ep5.zip -d work
-          chmod +x work/ci/blender
-          sed -i 's/samples = 48/samples = 8/' work/cartoon-shorts/scripts/scene.py
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Install
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libxkbcommon0
-          pip install bpy==5.3.1 numpy pillow imageio-ffmpeg
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - uses: actions/download-artifact@v4
         with:
-          pattern: frames-*
-          path: work/project/build/final
+          pattern: part*
+          path: engine/out
           merge-multiple: true
-      - name: Check all pictures are here
-        working-directory: work
-        run: python ci/check.py
-      - name: Join picture, voice, sounds and captions
-        working-directory: work
-        run: python cartoon-shorts/scripts/make.py final project
+      - run: bash render.sh join
       - uses: actions/upload-artifact@v4
         with:
-          name: video
-          path: work/project/short.mp4
-          compression-level: 0
+          name: old-bo-video
+          path: old-bo*.mp4
+          if-no-files-found: error
